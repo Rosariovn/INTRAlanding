@@ -486,7 +486,7 @@ const hero = $('inicio'), rv = $('rv'), veil = $('veil'), koG = $('koG'), lg = $
 const kA = $('kA'), kB = $('kB'), white = $('white'), iBar = $('iBar'), iDot = $('iDot');
 const word = $('word'), tag = $('tag'), mark = document.querySelector('.ui .mark');
 const imgs = new Array(N); let loaded = 0;
-const src = i => 'f/' + String(i + 1).padStart(3, '0') + '.webp';
+const src = i => String(i + 1).padStart(3, '0') + '.webp';
 
 function nearest(i){ for (let k = 0; k < N; k++){ for (const j of [i - k, i + k]) if (j >= 0 && j < N && imgs[j] && imgs[j].complete && imgs[j].naturalWidth) return imgs[j]; } return null; }
 function draw(i){
