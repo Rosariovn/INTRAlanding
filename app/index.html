@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>INTRA · App</title>
+<meta name="claude:search" content="Prototipo navegable de la aplicación móvil INTRA para el Hospital Rivadavia. Muestra cómo una persona escanea el QR de un tótem, encuentra su pabellón en un mapa renderizado del predio, sigue la ruta en vista 3D, sigue su turno y espera al aire libre. Interfaz en petróleo, hueso, menta, agua y amarillo con tipografía Manrope, dentro de un marco de teléfono.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: institucional, sereno y claro; pocas palabras, la información primero.
+   IDEA: la pantalla es lo mismo que está en el piso: el tótem, la línea menta del solado, el número de pabellón.
+   PICTURE: el predio real renderizado desde el modelo 3D del proyecto, con la ruta dibujada encima.
+   COLOUR and TYPE: petróleo, noche, hueso, menta, agua y pausa; solo Manrope (Light títulos, Medium señales, Regular texto).
+   LAYOUT: teléfono al centro, recorrido guiado a la izquierda en escritorio; pantalla completa en el teléfono. */
+:root{--pet:#263C3A;--noche:#1D3E4E;--ink:#1E2F2D;--ink2:#56625F;--hueso:#F3F3F3;--light:#E9ECEA;--line:#DCE1DE;--menta:#B9E0C1;--agua:#B0DBDC;--pausa:#EFE288;--white:#fff;--alert:#C8553D;--fs:1;
+--r:18px;--ease:cubic-bezier(.2,.7,.2,1)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:#17211F;color:var(--ink);font:400 15px/1.5 Manrope,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,[tabindex]:focus-visible,input:focus-visible{outline:2px solid var(--agua);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="play">
+<style>
+.stage{height:100%;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:40px;padding:24px 40px;
+ background:radial-gradient(1200px 700px at 50% 40%,#22302E,#151D1C)}
+.side{color:var(--hueso);max-width:340px;justify-self:end}
+.side .brand{display:flex;align-items:center;gap:12px;font-weight:300;font-size:22px;letter-spacing:.18em}
+.side .brand svg{width:34px;height:34px}
+.side h1{font-weight:300;font-size:30px;line-height:1.1;margin:20px 0 10px;letter-spacing:-.01em;text-wrap:balance}
+.side p{margin:0;color:#B8C4C1;font-size:15px}
+.flow{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:2px}
+.flow button{width:100%;display:flex;align-items:center;gap:12px;padding:6px 12px;border-radius:12px;color:#C9D3D0;text-align:left;font-size:14px}
+.flow button:hover{background:#ffffff10}
+.flow button[aria-current=true]{background:#ffffff14;color:#fff}
+.flow i{font-style:normal;width:22px;height:22px;border-radius:50%;border:1px solid #ffffff40;display:grid;place-items:center;font-size:11px;color:#C9D3D0;flex:none}
+.flow button[aria-current=true] i{background:var(--menta);border-color:var(--menta);color:var(--pet)}
+.demo{justify-self:start;max-width:300px;color:#C9D3D0;font-size:14px}
+.demo h2{font-weight:500;font-size:13px;color:#fff;margin:0 0 10px}
+.demo .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}
+.demo button.dbtn{padding:10px 14px;border-radius:999px;background:#ffffff12;color:#fff;font-size:13px;font-weight:500}
+.demo button.dbtn:hover{background:#ffffff22}
+.demo small{display:block;color:#8FA09C;font-size:12.5px;line-height:1.5}
+.phone{width:390px;height:844px;border-radius:54px;background:#0d1312;padding:11px;box-shadow:0 40px 120px #0008,inset 0 0 0 1.5px #3a4644;position:relative;flex:none}
+.screen{position:relative;width:100%;height:100%;border-radius:44px;overflow:hidden;background:var(--hueso);isolation:isolate;font-size:calc(15px*var(--fs))}
+.island{position:absolute;top:11px;left:50%;translate:-50% 0;width:120px;height:34px;border-radius:20px;background:#000;z-index:60}
+@media (max-height:900px){.phone{transform:scale(calc((100vh - 40px)/866));transform-origin:center}}
+@media (max-width:1100px){.side,.demo{display:none}.stage{grid-template-columns:1fr;justify-items:center}}
+body:not(.play) .playonly{display:none!important}
+.play .side,.play .demo{display:none}
+.play .stage{display:block;position:relative;padding:0;overflow:hidden}
+.play .phone{position:absolute;left:50%;top:50%;translate:-50% -50%;transform-origin:center}
+@media (max-width:600px){.stage{padding:0;background:var(--hueso)}.phone{width:100vw;height:100dvh;border-radius:0;padding:0;box-shadow:none;transform:none}.screen{border-radius:0}.island{display:none}}
+</style>
+<div class="stage">
+ <aside class="side" aria-label="Recorrido de la app">
+  <div class="brand"><svg viewBox="0 0 423 424" aria-hidden="true" id="sideLogo"></svg>INTRA</div>
+  <h1>Del tótem al pabellón, con el turno en la mano.</h1>
+  <p>Prototipo navegable sobre el modelo 3D del Hospital Rivadavia. Tocá la pantalla como en un teléfono o saltá a cada paso.</p>
+  <ul class="flow" id="flow"></ul>
+ </aside>
+ <div class="phone"><div class="island"></div><div class="screen" id="app"></div></div>
+ <aside class="demo" aria-label="Controles de la demostración">
+  <h2>Probar el escaneo</h2>
+  <div class="row" style="align-items:center;gap:14px;margin-bottom:22px"><img src="a/qr-totem12.png" alt="Código QR del tótem 12" width="112" height="112" style="border-radius:12px;flex:none"><small>Es el código del tótem 12. En el teléfono, en la pantalla de escaneo tocá «¿No lo lee? Sacale una foto».</small></div>
+  <div class="row"><button class="dbtn" id="dScan">Simular el escaneo</button></div>
+  <h2>Simular el turno</h2>
+  <div class="row"><button class="dbtn" id="dAdv">Avanzar 1 número</button><button class="dbtn" id="dCall">Que me llamen</button></div>
+  <h2>Simular el recorrido</h2>
+  <div class="row"><button class="dbtn" id="dWalk">Caminar sola</button><button class="dbtn" id="dReset">Empezar de nuevo</button></div>
+  <small>El mapa y las vistas 3D son renders del modelo de Blender del proyecto. La ruta, las distancias y los puntos de espera salen de sus coordenadas. El turno es un ejemplo.</small>
+ </aside>
+</div>
+
+<style>
+/* ===== componentes de la app ===== */
+.v{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--hueso);opacity:0;pointer-events:none;transition:opacity .34s cubic-bezier(.4,0,.2,1),transform .34s cubic-bezier(.4,0,.2,1);transform:translateY(4px)}
+.v.on{opacity:1;pointer-events:auto;transform:none}
+.v.back{transform:translateY(4px)}
+.v.leaving,.v.leaving-b{opacity:1;transition:none}
+.v.intro{transform:none;transition:opacity .9s cubic-bezier(.4,0,.2,1) .15s}
+.v.intro .wel-ph{animation:welPh 1.8s cubic-bezier(.2,.7,.2,1) both;transform-origin:50% 30%;-webkit-mask-image:linear-gradient(#000 55%,transparent 92%);mask-image:linear-gradient(#000 55%,transparent 92%)}
+@keyframes welPh{from{opacity:0;transform:scale(1.08)}}
+.v.intro .wel-c>*{animation:welUp .9s cubic-bezier(.2,.7,.2,1) both}
+.v.intro .wel-c>*:nth-child(1){animation-delay:.35s}.v.intro .wel-c>*:nth-child(2){animation-delay:.45s}.v.intro .wel-c>*:nth-child(3){animation-delay:.55s}.v.intro .wel-c>*:nth-child(4){animation-delay:.68s}.v.intro .wel-c>*:nth-child(5){animation-delay:.76s}
+@keyframes welUp{from{opacity:0;transform:translateY(16px)}}
+
+.sb{height:54px;flex:none;display:flex;align-items:flex-end;justify-content:space-between;padding:0 30px 8px 34px;font-weight:600;font-size:15px;z-index:5;position:relative}
+.sb.dk{color:#fff}
+.sb span:last-child{display:flex;gap:6px;align-items:center}
+.sb svg{height:12px}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;padding-bottom:110px}
+.scroll::-webkit-scrollbar{display:none}
+.pad{padding:0 20px}
+.t1{font-weight:300;font-size:calc(30px*var(--fs));line-height:1.12;letter-spacing:-.015em;margin:0;text-wrap:balance}
+.t2{font-weight:500;font-size:calc(18px*var(--fs));line-height:1.3;margin:0}
+.lab{font-weight:500;font-size:calc(13px*var(--fs));color:var(--ink2)}
+.note{font-size:calc(12.5px*var(--fs));color:var(--ink2);line-height:1.45}
+.big{font-weight:300;font-size:calc(52px*var(--fs));line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.ic{width:22px;height:22px;flex:none;display:block}
+.pic{width:24px;height:24px;flex:none;display:block}
+.pic path,.pic circle,.pic rect{vector-effect:none}
+.hdr{display:flex;align-items:center;gap:10px;padding:6px 14px 10px;flex:none}
+.hdr h2{font-weight:500;font-size:calc(18px*var(--fs));margin:0}
+.iconbtn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#fff;flex:none}
+.iconbtn.ghost{background:transparent}
+.btn{height:54px;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:500;font-size:calc(16px*var(--fs));width:100%;transition:transform .12s,background .2s}
+.btn:active{transform:scale(.985)}
+.btn.pri{background:var(--pet);color:#fff}
+.btn.sec{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.btn.min{background:var(--menta);color:var(--pet)}
+.card{background:#fff;border-radius:var(--r);padding:16px}
+.badge{width:40px;height:40px;border-radius:50%;background:var(--c,var(--pet));color:#fff;display:grid;place-items:center;font-weight:500;font-size:15px;flex:none;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.badge.inv{background:var(--hueso);color:var(--pet)}
+.badge.sm{width:30px;height:30px;font-size:12.5px}
+.badge.lg{width:56px;height:56px;font-size:21px}
+.sign{display:flex;align-items:center;gap:10px;height:44px;padding:0 16px 0 12px;border-radius:999px;background:var(--hueso);color:var(--pet);font-weight:500;font-size:calc(15px*var(--fs));white-space:nowrap}
+.sign .pic{width:22px;height:22px}
+.arrow{width:44px;height:44px;border-radius:50%;background:var(--hueso);color:var(--pet);display:grid;place-items:center;flex:none}
+.calado{background-color:var(--pet);background-image:radial-gradient(circle,#ffffff0d 1.3px,transparent 1.7px);background-size:13px 13px}
+.row{display:flex;align-items:center;gap:12px}
+.list{background:#fff;border-radius:var(--r);overflow:hidden}
+.li{display:flex;align-items:center;gap:14px;padding:13px 16px;width:100%;text-align:left;min-height:64px;position:relative}
+.li+.li::before{content:"";position:absolute;left:70px;right:16px;top:0;height:1px;background:var(--line)}
+.li .tx{flex:1;display:grid;gap:2px;min-width:0}.screen{line-height:1.35}.tx b{line-height:1.25}.tx small{line-height:1.35}
+.li b{font-weight:500;font-size:calc(15px*var(--fs))}
+.li small{font-size:calc(12.5px*var(--fs));color:var(--ink2);line-height:1.35}
+.chev{color:#9AA6A3}
+.toggle{width:52px;height:32px;border-radius:999px;background:#CDD4D1;position:relative;flex:none;transition:background .2s}
+.toggle::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:transform .22s var(--ease)}
+.toggle[aria-checked=true]{background:var(--pet)}
+.toggle[aria-checked=true]::after{transform:translateX(20px)}
+.tabbar{position:absolute;left:0;right:0;bottom:0;height:88px;background:#ffffffee;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:8px 10px 26px;z-index:20}
+.tabbar button{display:grid;justify-items:center;gap:3px;font-size:11px;font-weight:500;color:#7C8885;border-radius:14px;padding-top:6px}
+.tabbar button[aria-current=page]{color:var(--pet)}
+.tabbar button[aria-current=page] .ic{color:var(--pet)}
+.tabbar button[aria-current=page]::before{content:"";position:absolute}
+.dot{width:5px;height:5px;border-radius:50%;background:var(--pet);margin-top:1px;opacity:0}
+.tabbar button[aria-current=page] .dot{opacity:1}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--hueso);border-radius:28px 28px 0 0;box-shadow:0 -10px 40px #0002;z-index:10}
+.grab{width:38px;height:5px;border-radius:3px;background:#C9D0CD;margin:9px auto 4px}
+.chip{flex:none;display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 14px 0 10px;border-radius:999px;background:#fff;font-weight:500;font-size:calc(13.5px*var(--fs));white-space:nowrap;box-shadow:inset 0 0 0 1px var(--line)}
+.chip .pic{width:20px;height:20px}
+.hs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:0 20px}
+.hs::-webkit-scrollbar{display:none}
+/* map */
+.map{position:absolute;inset:0;overflow:hidden;background:#3A3F3D;touch-action:none;cursor:grab}
+.map.drag{cursor:grabbing}
+.map .layer{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+.map img{display:block;width:2254px;height:2344px;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.map svg.ov{position:absolute;left:0;top:0;width:2254px;height:2344px;overflow:visible;pointer-events:none}
+.pin{position:absolute;transform:translate(-50%,-50%);pointer-events:auto}
+.mapbtns{position:absolute;right:14px;display:grid;gap:8px;z-index:6}
+.mapbtns button{width:44px;height:44px;border-radius:14px;background:#ffffffee;display:grid;place-items:center;box-shadow:0 2px 10px #0002;font-weight:500;font-size:12px;color:var(--pet)}
+.you{width:22px;height:22px;border-radius:50%;background:var(--pet);border:3px solid #fff;box-shadow:0 2px 8px #0005;position:relative}
+.you::before{content:"";position:absolute;inset:-14px;border-radius:50%;background:#B9E0C155;animation:pulse 2.2s var(--ease) infinite}
+@keyframes pulse{0%{transform:scale(.4);opacity:1}100%{transform:scale(1.4);opacity:0}}
+.tpin{width:26px;height:26px;border-radius:8px;background:var(--pet);display:grid;place-items:center;box-shadow:0 2px 6px #0004}
+.tpin span{width:6px;height:6px;border-radius:50%;background:var(--menta)}
+.ppin{display:flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border-radius:999px;background:#fffffff2;box-shadow:0 3px 12px #0003;font-weight:500;font-size:12.5px;white-space:nowrap;color:var(--pet)}
+.ppin .badge{width:24px;height:24px;font-size:11px}
+.toast{position:absolute;left:10px;right:10px;top:8px;z-index:80;transform:translateY(-130%);transition:transform .45s var(--ease)}
+.toast.on{transform:none}
+.toast .in{background:#F8F8F8f2;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-radius:22px;padding:12px 14px;box-shadow:0 10px 30px #0003;display:flex;gap:12px;width:100%;text-align:left}
+.appic{width:38px;height:38px;border-radius:10px;background:var(--pet);display:grid;place-items:center;flex:none}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:#ffffffe8;border-radius:13px;padding:3px;box-shadow:0 2px 10px #0002}
+.seg button{height:38px;border-radius:10px;font-weight:500;font-size:13px;padding:0 14px;color:var(--ink2)}
+.seg button[aria-pressed=true]{background:var(--pet);color:#fff}
+.search{display:flex;align-items:center;gap:10px;height:52px;border-radius:16px;background:#fff;padding:0 14px;box-shadow:inset 0 0 0 1px var(--line)}
+.search input{flex:1;border:0;outline:0;background:none;font:400 16px Manrope,system-ui,sans-serif;color:var(--ink)}
+.hc{--hueso:#fff;--ink2:#2B3634;--line:#9AA6A3}
+.hc .note,.hc .lab{color:#1E2F2D}
+</style>
+
+<style>
+/* ===== elevación y terminaciones: sombras suaves teñidas de petróleo, en capas ===== */
+.screen{--e1:0 1px 1px rgba(30,47,45,.04),0 2px 6px rgba(30,47,45,.06);--e2:0 1px 2px rgba(30,47,45,.08),0 6px 16px rgba(30,47,45,.12);--e3:0 2px 4px rgba(30,47,45,.08),0 14px 36px rgba(30,47,45,.18);--e4:0 -10px 34px rgba(30,47,45,.14);--hair:inset 0 0 0 1px rgba(30,47,45,.06)}
+.t1{letter-spacing:-.022em}.t2{letter-spacing:-.008em}.big{letter-spacing:-.035em}
+.card,.list{box-shadow:var(--hair),var(--e1)}
+.li{transition:background .15s}.li:hover{background:#F7F8F7}.li:active{background:#EFF2F0}
+.btn.pri{background:linear-gradient(180deg,#2C4542,#233835);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 1px 2px rgba(30,47,45,.2),0 8px 18px rgba(38,60,58,.22)}
+.btn.min{box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 1px 2px rgba(30,47,45,.12),0 6px 14px rgba(120,170,135,.28)}
+.btn.sec{box-shadow:var(--hair),var(--e1)}
+.calado{box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 2px 4px rgba(30,47,45,.12),0 16px 34px rgba(38,60,58,.26)}
+.sheet{box-shadow:var(--e4)}
+/* sin línea divisoria entre mapa y panel */
+.tabbar{background:rgba(255,255,255,.86);backdrop-filter:saturate(1.6) blur(18px);-webkit-backdrop-filter:saturate(1.6) blur(18px);border-top:0;box-shadow:0 -1px 0 rgba(30,47,45,.07),0 -8px 24px rgba(30,47,45,.05)}
+.iconbtn{box-shadow:var(--hair),var(--e1)}.iconbtn.ghost{box-shadow:none}
+.mapbtns button,.seg{box-shadow:var(--hair),var(--e2)}
+.search{box-shadow:var(--hair),var(--e1)}
+.chip{box-shadow:var(--hair),0 1px 2px rgba(30,47,45,.05)}
+.ppin{box-shadow:0 0 0 1px rgba(30,47,45,.06),0 2px 4px rgba(30,47,45,.14),0 8px 18px rgba(30,47,45,.18)}
+.ppin::after{content:"";position:absolute;left:50%;bottom:-5px;width:10px;height:10px;background:inherit;transform:translateX(-50%) rotate(45deg);border-radius:2px;z-index:-1}
+.ppin{position:relative}.ppin.cp{padding:3px;gap:0}
+.tpin{width:22px;height:22px;border-radius:999px;background:var(--menta);color:var(--pet);display:flex;align-items:center;justify-content:center;gap:0;padding:0;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;box-shadow:0 1px 3px rgba(30,47,45,.25);white-space:nowrap}.tpin .pic{width:14px;height:14px}.tpin span{width:auto;height:auto;background:none;border-radius:0}
+.you{background:var(--agua);box-shadow:0 0 0 1px rgba(30,47,45,.15),0 3px 10px rgba(30,47,45,.4)}.you::before{background:#B0DBDC66}.you.ping::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:3px solid var(--agua);animation:ping 1.1s cubic-bezier(.2,.7,.2,1) 2}@keyframes ping{from{transform:scale(.6);opacity:1}to{transform:scale(2.6);opacity:0}}
+.badge{box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.toast .in{box-shadow:0 1px 3px rgba(0,0,0,.08),0 22px 50px rgba(0,0,0,.24)}
+.map::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 60px rgba(30,47,45,.18)}
+.map img{filter:saturate(.92) contrast(1.03)}
+.arrow{box-shadow:var(--hair)}
+#instr{box-shadow:0 2px 6px rgba(30,47,45,.2),0 20px 44px rgba(30,47,45,.32)}
+</style>
+
+<style>
+/* hojas inferiores arrastrables */
+.ds{position:absolute;left:0;right:0;top:46px;bottom:88px;background:var(--hueso);border-radius:28px 28px 0 0;z-index:8;display:flex;flex-direction:column;transform:translateY(var(--y,0px));transition:transform .38s var(--ease),border-radius .3s;will-change:transform}
+.ds.drag{transition:none}.ds.full{border-radius:0}
+.ds .hd{touch-action:none;cursor:grab;padding:0 20px 12px;flex:none}
+.ds .bd{flex:1;min-height:0;overflow:hidden;padding:0 20px 24px;display:grid;grid-auto-rows:max-content;gap:12px;align-content:start}
+.ds.full .bd{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:40px}.ds.full .bd::-webkit-scrollbar{display:none}
+</style>
+<style>
+/* puntos de espera en el mapa */
+.spin{display:grid;justify-items:center;gap:4px;background:none;border:0;padding:0;cursor:pointer}
+.spin-c{width:42px;height:42px;border-radius:50%;background:var(--pausa);color:var(--pet);display:grid;place-items:center;border:3px solid #fff;box-shadow:0 2px 4px rgba(30,47,45,.2),0 8px 18px rgba(30,47,45,.25)}
+.spin-l{font-size:12px;font-weight:500;line-height:1.2;color:var(--pet);background:#fffffff0;border-radius:999px;padding:3px 9px;white-space:nowrap;box-shadow:0 2px 6px rgba(30,47,45,.18)}
+</style>
+<script src="pict.js"></script>
+<script>
+/* ---------- datos ---------- */
+const S=2400/1400, MW=2254, MH=2344;
+const M=([x,y])=>[(x-40)*S,(y-8)*S];               // de coordenadas del render (1400) a px del mapa
+const MPX=235/1400;                                  // metros por unidad del render
+const COL={agua:'var(--agua)',pausa:'var(--pausa)',menta:'var(--menta)',pet:'var(--pet)',noche:'var(--noche)',hueso:'#fff'};
+const PABS=[
+ {n:'01',name:'Peralta Ramos Las Heras',serv:'Oftalmología · Guardia',p:[290,1110],tags:['guardia','oftalmologia']},
+ {n:'02',name:'Peralta Ramos Austria',serv:'Mesón Central · Consultorios externos',p:[250,640],tags:['consultorios','turnos']},
+ {n:'03',name:'Pabellón Cobo',serv:'Quirófano Central',p:[600,170],tags:['quirofano','cirugia']},
+ {n:'04',name:'Laboratorio Central',serv:'Laboratorio · Análisis',p:[830,78],tags:['laboratorio','analisis','extraccion']},
+ {n:'05',name:'Pabellón Dr. C. Olivera',serv:'Ginecología · Planificación Familiar · Cirugía General · Internación',p:[1060,175],tags:['ginecologia','planificacion','cirugia','internacion']},
+ {n:'06',name:'Pabellón Dr. Samuel Molina',serv:'Pabellón de internación y servicios',p:[1030,560],tags:[]},
+ {n:'07',name:'Pabellón Central',serv:'Alimentación · Odontología · Farmacia · Medicina Nuclear · Musicoterapia',p:[860,790],tags:['farmacia','odontologia','musicoterapia','medicina nuclear','alimentacion','bufet']},
+ {n:"08'",name:'Pabellón Maternal',serv:'Maternidad',p:[1245,350],tags:['maternidad','maternal']},
+ {n:'08',name:'Pabellón Dr. Teodoro Álvarez',serv:'Otorrinolaringología (ORL)',p:[1285,790],tags:['orl','otorrino']},
+ {n:'09',name:'Pabellón Dr. Enrique del Arca',serv:'Salud Mental',p:[1105,1015],tags:['salud mental','psicologia','psiquiatria']},
+ {n:'10',name:'Pabellón Dr. Juan Obarrio',serv:'Internación de Traumatología, Neurología y Cardiología',p:[705,1050],tags:['traumatologia','neurologia','cardiologia','internacion']},
+ {n:'11',name:'Pabellón Ortiz Basualdo',serv:'Esterilización · Comité de Residuos y Bioseguridad · SUTEBA',p:[600,800],tags:['esterilizacion','suteba']},
+ {n:'12',name:'Capilla',serv:'Capilla del hospital',p:[905,1050],tags:['capilla']},
+ {n:'13',name:'Odontología',serv:'Odontología · Consultorios externos',p:[830,392],tags:['odontologia','dentista','dientes']},
+ {n:'14',name:'Nueva guardia',serv:'Guardia pediátrica, orientada a maternidad',p:[395,105],tags:['guardia','pediatria','niños']},
+];
+const SERV=[
+ {k:'Guardia',p:'Guardia',where:'Pabellón 01 · abierta las 24 h',to:'01'},
+ {k:'Farmacia',p:'Farmacia',where:'Planta baja del Pabellón Central · 8\u00a0a\u00a020\u00a0h',to:'07'},
+ {k:'Cafetería',p:'Cafetería',label:'Bufet',where:'Pabellón Central · 8 a 18 h',to:'07'},
+ {k:'Baños',p:'Baños',where:'Planta baja de cada pabellón',to:null},
+ {k:'Laboratorio',p:'Laboratorio',where:'Pabellón 04 · Laboratorio Central',to:'04'},
+ {k:'Estacionamiento',p:'Estacionamiento',where:'Acceso por Austria · abierto 24\u00a0h',to:null},
+ {k:'Espacio verde',p:'Espacio verde',where:'Jardín central y puntos INTRA',to:null},
+];
+const TOT={'01':[628,262],'02':[528,317],'03':[1115,356],'04':[456,488],'05':[752,493],'06':[943,669],'07':[380,736],'08':[982,853],'09':[453,967],'10':[792,958],'11':[551,990],'12':[420,1069]};
+const ROUTE=[[428,1062],[425,975],[392,880],[386,790],[398,700],[415,620],[440,545],[480,500],[540,478],[620,470],[700,462],[772,455]];
+const SPOTS=[
+ {id:'e13',name:'Frente al Pabellón 13',place:'Bancos calados junto al ingreso',p:[760,459],seats:2,photo:'r-frente13',tags:['Bancos','Cesto']},
+ {id:'plaza',name:'Plaza de los canteros',place:'Cinco bancos a la sombra, junto al tótem 04',p:[468,401],seats:5,photo:'r-plaza',tags:['Sombra','Bancos','Espacio verde']},
+ {id:'jardin',name:'Jardín central',place:'Entre canteros elevados con flores',p:[712,540],seats:4,photo:'r-jardin',tags:['Espacio verde','Bancos']},
+ {id:'este',name:'Jardín del Pabellón 06',place:'Bancos frente al jardín este',p:[1018,714],seats:3,photo:'r-este',tags:['Bancos','Sombra']},
+];
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])*MPX;
+const routeLen=ROUTE.slice(1).reduce((s,p,i)=>s+dist(ROUTE[i],p),0);
+const mins=m=>Math.max(1,Math.round(m/1.1/60));
+const P13=PABS.find(p=>p.n==='13');
+
+/* ---------- pictogramas y logo ---------- */
+const pict=(name,cls='pic',accent)=>{const d=PICT[name];if(!d)return'';return `<svg class="${cls}" viewBox="${d.vb}" fill="none" aria-hidden="true" style="${accent?'--pic-accent:'+accent:''}">${d.g}</svg>`};
+const logoSvg=(c1='currentColor',c2='#B9E0C1',cls='')=>`<svg class="${cls}" viewBox="0 0 423 424" aria-hidden="true"><path fill="${c1}" d="${LOGO_D[1]}"/><path fill="${c1}" d="${LOGO_D[2]}"/><path fill="${c2}" d="${LOGO_D[3]}"/><circle fill="${c2}" cx="310.75" cy="107.12" r="33.76"/></svg>`;
+const I={ // íconos de interfaz con la misma lógica de trazo
+ back:'<path d="M15 5l-7 7 7 7"/>',chev:'<path d="M9 5l7 7-7 7"/>',close:'<path d="M6 6l12 12M18 6L6 18"/>',
+ search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>',bell:'<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 004 0"/>',
+ user:'<circle cx="12" cy="8.5" r="3.8"/><path d="M4.8 20c1-3.8 3.9-5.6 7.2-5.6s6.2 1.8 7.2 5.6"/>',home:'<path d="M4 11l8-6.5 8 6.5"/><path d="M6 9.8V20h12V9.8"/>',
+ route:'<circle cx="6.5" cy="18" r="2.3"/><circle cx="17.5" cy="6" r="2.3"/><path d="M8.8 18H15a3 3 0 000-6H9a3 3 0 010-6h6.2"/>',
+ grid:'<rect x="4.5" y="4.5" width="6" height="6" rx="2"/><rect x="13.5" y="4.5" width="6" height="6" rx="2"/><rect x="4.5" y="13.5" width="6" height="6" rx="2"/><rect x="13.5" y="13.5" width="6" height="6" rx="2"/>',
+ info:'<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r=".6" fill="currentColor"/>',
+ locate:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M5 12h14"/>',qr:'<rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><g fill="currentColor" stroke="none"><rect x="6" y="6" width="2" height="2" rx=".4"/><rect x="16" y="6" width="2" height="2" rx=".4"/><rect x="6" y="16" width="2" height="2" rx=".4"/><rect x="13" y="13" width="2.6" height="2.6" rx=".5"/><rect x="18.4" y="13" width="2.6" height="2.6" rx=".5"/><rect x="15.7" y="15.7" width="2.6" height="2.6" rx=".5"/><rect x="13" y="18.4" width="2.6" height="2.6" rx=".5"/><rect x="18.4" y="18.4" width="2.6" height="2.6" rx=".5"/></g>',
+ clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+ left:'<path d="M17 19v-5a5 5 0 00-5-5H6"/><path d="M9.5 5.5L6 9l3.5 3.5"/>',right:'<path d="M7 19v-5a5 5 0 015-5h6"/><path d="M14.5 5.5L18 9l-3.5 3.5"/>',up:'<path d="M12 20V5"/><path d="M6.5 10.5L12 5l5.5 5.5"/>',
+ pin:'<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0113 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+ volume:'<path d="M4 10v4h3.5l4.5 4V6L7.5 10z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11"/>',
+ vibrate:'<rect x="8" y="4" width="8" height="16" rx="2.5"/><path d="M4.5 9v6M19.5 9v6"/>',contrast:'<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 000-17z" fill="currentColor"/>',
+ text:'<path d="M4 18l4.5-12L13 18M5.8 14h5.4M15 18l2.8-7.5 2.7 7.5M15.9 16h3.8"/>',layers:'<path d="M12 4l8.5 4.5L12 13 3.5 8.5z"/><path d="M3.5 12.5L12 17l8.5-4.5"/>',
+ walk:'<circle cx="13" cy="4.8" r="1.8"/><path d="M10 21l2.2-6.5L10 11l3-3 2.5 3.5L18.5 13M12.2 14.5L15 21M10 11l-2.5 3"/>'};
+const ic=(n,c='ic',sw=1.8)=>`<svg class="${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+const badge=(p,cls='')=>`<span class="badge ${cls}" aria-label="Pabellón ${p.n}">${p.n}</span>`;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+document.getElementById('sideLogo').outerHTML=logoSvg('#F3F3F3','#B9E0C1');
+
+/* ---------- estado ---------- */
+const st={view:'splash',hist:[],turn:{mine:47,now:41,perMin:0.21},notifyAt:3,notify:true,sound:true,voice:false,contrast:false,fs:1,map3d:false,walk:0,walking:false,dest:P13,from:'12',spot:null,notified:false,called:false};
+const app=document.getElementById('app');
+const sbar=(dk)=>`<div class="sb ${dk?'dk':''}"><span>9:41</span><span><svg viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".45"/><rect x="2.5" y="2.5" width="16" height="7" rx="2" fill="currentColor"/><rect x="23.5" y="4" width="1.8" height="4" rx=".9" fill="currentColor" opacity=".45"/></svg></span></div>`;
+const left=()=>Math.max(0,st.turn.mine-st.turn.now);
+const etaMin=()=>Math.max(0,Math.round(left()*4.6));
+const tabbar=(cur)=>`<nav class="tabbar" aria-label="Secciones">${[['home','Inicio','home'],['search','Cómo llego','route'],['pabs','Pabellones','grid'],['info','Info','info']].map(([v,l,i])=>`<button data-go="${v}" ${cur===v?'aria-current="page"':''}>${ic(i)}<span>${l}</span><span class="dot"></span></button>`).join('')}</nav>`;
+</script>
+<script src="views.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
